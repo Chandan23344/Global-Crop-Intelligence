@@ -11,14 +11,181 @@ except ImportError:
 from pathlib import Path
 
 st.set_page_config(page_title="Global Crop Intelligence", page_icon="🌍", layout="wide")
-
 st.markdown("""
 <style>
-.stApp{background:#050b14}.block-container{max-width:1650px;padding:1rem 1.8rem 2rem}
-[data-testid="stSidebar"]{background:#07101c}
-.card{background:#091624;border:1px solid #1b334b;border-radius:14px;padding:14px 16px;height:100%}
-.small{color:#71869b;font-size:.68rem;letter-spacing:.07em}.big{color:#eaf5ff;font-size:1.42rem;font-weight:800}
-.insight{background:#0a1d2a;border-left:3px solid #45e5ff;border-radius:8px;padding:12px;color:#dceaf4}
+.stApp {
+    background:
+        radial-gradient(circle at 80% 5%, rgba(42,112,145,.18), transparent 30%),
+        linear-gradient(135deg,#040812 0%,#07111e 50%,#050a13 100%);
+    color:#eef7ff;
+}
+
+.block-container {
+    max-width:1700px;
+    padding:1.2rem 1.5rem 2.5rem;
+}
+
+[data-testid="stSidebar"] {
+    background:linear-gradient(180deg,#06101c,#081522);
+    border-right:1px solid #173047;
+}
+
+.gci-brand {
+    display:flex;
+    align-items:center;
+    gap:12px;
+    margin-bottom:12px;
+}
+
+.gci-orb {
+    width:42px;
+    height:42px;
+    border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#a6f7ff,#25d4ef 38%,#07506b 72%);
+    box-shadow:0 0 30px rgba(68,231,255,.35);
+}
+
+.gci-title {
+    font-size:1.25rem;
+    font-weight:850;
+    letter-spacing:.08em;
+}
+
+.gci-sub {
+    font-size:.55rem;
+    letter-spacing:.16em;
+    color:#71899f;
+}
+
+.hero {
+    background:linear-gradient(110deg,rgba(10,25,40,.96),rgba(8,19,31,.82));
+    border:1px solid #1c3850;
+    border-radius:20px;
+    padding:22px;
+    margin-bottom:16px;
+    box-shadow:0 18px 60px rgba(0,0,0,.25);
+}
+
+.eyebrow {
+    font-size:.62rem;
+    letter-spacing:.18em;
+    color:#44e7ff;
+    font-weight:700;
+}
+
+.hero h1 {
+    font-size:clamp(1.6rem,3vw,2.4rem);
+    line-height:1.1;
+    margin:.4rem 0;
+    color:#fff;
+}
+
+.hero p {
+    color:#91a8bb;
+    margin:0;
+}
+
+.card {
+    background:linear-gradient(145deg,rgba(12,27,43,.97),rgba(7,17,29,.97));
+    border:1px solid #1a334a;
+    border-radius:16px;
+    padding:16px;
+    min-height:105px;
+}
+
+.small {
+    color:#71899f;
+    font-size:.58rem;
+    letter-spacing:.12em;
+    font-weight:700;
+}
+
+.big {
+    color:#f1f8ff;
+    font-size:clamp(1.05rem,2vw,1.4rem);
+    font-weight:850;
+    margin-top:7px;
+}
+
+.insight {
+    background:linear-gradient(90deg,#0a2030,#0a1725);
+    border:1px solid #193b52;
+    border-left:3px solid #44e7ff;
+    border-radius:12px;
+    padding:13px 15px;
+    color:#dcebf5;
+    margin-bottom:9px;
+}
+
+.badge {
+    display:inline-block;
+    padding:5px 10px;
+    border-radius:99px;
+    background:#0b2534;
+    border:1px solid #1c5367;
+    color:#8cefff;
+    font-size:.58rem;
+    letter-spacing:.1em;
+}
+
+[data-testid="stPlotlyChart"] {
+    background:rgba(6,16,27,.65);
+    border:1px solid #183249;
+    border-radius:18px;
+    padding:6px;
+    overflow:hidden;
+}
+
+@media (max-width:900px) {
+    .block-container {
+        padding:.8rem .7rem 2rem;
+    }
+
+    .hero {
+        padding:16px;
+        border-radius:15px;
+    }
+
+    .hero h1 {
+        font-size:1.45rem;
+    }
+
+    .card {
+        min-height:85px;
+        padding:12px;
+    }
+
+    [data-testid="stPlotlyChart"] {
+        border-radius:12px;
+    }
+}
+
+@media (max-width:600px) {
+    .block-container {
+        padding:.6rem .45rem 1.5rem;
+    }
+
+    .hero h1 {
+        font-size:1.25rem;
+    }
+
+    .hero p {
+        font-size:.75rem;
+    }
+
+    .gci-title {
+        font-size:1rem;
+    }
+
+    .gci-orb {
+        width:34px;
+        height:34px;
+    }
+}
+
+footer {
+    visibility:hidden;
+}
 </style>
 """, unsafe_allow_html=True)
 
