@@ -1,32 +1,61 @@
-
 import streamlit as st
 import pandas as pd
 import numpy as np
 import plotly.express as px
-import plotly.graph_objects as go
+from pathlib import Path
+
 try:
     import pycountry
 except ImportError:
     pycountry = None
-from pathlib import Path
 
-st.set_page_config(page_title="Global Crop Intelligence", page_icon="🌍", layout="wide")
+
+# ============================================================
+# PAGE CONFIG
+# ============================================================
+
+st.set_page_config(
+    page_title="Global Crop Intelligence",
+    page_icon="🌍",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
+
+
+# ============================================================
+# PREMIUM RESPONSIVE DESIGN
+# ============================================================
+
 st.markdown("""
 <style>
+
 .stApp {
     background:
-        radial-gradient(circle at 80% 5%, rgba(42,112,145,.18), transparent 30%),
-        linear-gradient(135deg,#040812 0%,#07111e 50%,#050a13 100%);
+        radial-gradient(
+            circle at 80% 5%,
+            rgba(42,112,145,.18),
+            transparent 30%
+        ),
+        linear-gradient(
+            135deg,
+            #040812 0%,
+            #07111e 50%,
+            #050a13 100%
+        );
     color:#eef7ff;
 }
 
 .block-container {
     max-width:1700px;
-    padding:1.2rem 1.5rem 2.5rem;
+    padding:1.1rem 1.5rem 2.5rem;
 }
 
 [data-testid="stSidebar"] {
-    background:linear-gradient(180deg,#06101c,#081522);
+    background:linear-gradient(
+        180deg,
+        #06101c,
+        #081522
+    );
     border-right:1px solid #173047;
 }
 
@@ -41,7 +70,13 @@ st.markdown("""
     width:42px;
     height:42px;
     border-radius:50%;
-    background:radial-gradient(circle at 35% 30%,#a6f7ff,#25d4ef 38%,#07506b 72%);
+    background:
+        radial-gradient(
+            circle at 35% 30%,
+            #a6f7ff,
+            #25d4ef 38%,
+            #07506b 72%
+        );
     box-shadow:0 0 30px rgba(68,231,255,.35);
 }
 
@@ -49,6 +84,7 @@ st.markdown("""
     font-size:1.25rem;
     font-weight:850;
     letter-spacing:.08em;
+    color:#ffffff;
 }
 
 .gci-sub {
@@ -58,7 +94,12 @@ st.markdown("""
 }
 
 .hero {
-    background:linear-gradient(110deg,rgba(10,25,40,.96),rgba(8,19,31,.82));
+    background:
+        linear-gradient(
+            110deg,
+            rgba(10,25,40,.96),
+            rgba(8,19,31,.82)
+        );
     border:1px solid #1c3850;
     border-radius:20px;
     padding:22px;
@@ -77,7 +118,7 @@ st.markdown("""
     font-size:clamp(1.6rem,3vw,2.4rem);
     line-height:1.1;
     margin:.4rem 0;
-    color:#fff;
+    color:#ffffff;
 }
 
 .hero p {
@@ -86,7 +127,12 @@ st.markdown("""
 }
 
 .card {
-    background:linear-gradient(145deg,rgba(12,27,43,.97),rgba(7,17,29,.97));
+    background:
+        linear-gradient(
+            145deg,
+            rgba(12,27,43,.97),
+            rgba(7,17,29,.97)
+        );
     border:1px solid #1a334a;
     border-radius:16px;
     padding:16px;
@@ -108,7 +154,12 @@ st.markdown("""
 }
 
 .insight {
-    background:linear-gradient(90deg,#0a2030,#0a1725);
+    background:
+        linear-gradient(
+            90deg,
+            #0a2030,
+            #0a1725
+        );
     border:1px solid #193b52;
     border-left:3px solid #44e7ff;
     border-radius:12px;
@@ -132,11 +183,18 @@ st.markdown("""
     background:rgba(6,16,27,.65);
     border:1px solid #183249;
     border-radius:18px;
-    padding:6px;
+    padding:5px;
+    overflow:hidden;
+}
+
+[data-testid="stDataFrame"] {
+    border:1px solid #183249;
+    border-radius:14px;
     overflow:hidden;
 }
 
 @media (max-width:900px) {
+
     .block-container {
         padding:.8rem .7rem 2rem;
     }
@@ -161,6 +219,7 @@ st.markdown("""
 }
 
 @media (max-width:600px) {
+
     .block-container {
         padding:.6rem .45rem 1.5rem;
     }
@@ -186,368 +245,1655 @@ st.markdown("""
 footer {
     visibility:hidden;
 }
+
 </style>
 """, unsafe_allow_html=True)
 
-ROOT=Path(__file__).parent
-def load(n):
-    p=ROOT/n
-    return pd.read_csv(p,low_memory=False) if p.exists() else pd.DataFrame()
 
-prod=load("fact_crop_production_selected.csv")
-trade=load("trade_selected_2015_2024.csv")
-supply=load("result (2).csv")
+# ============================================================
+# DATA LOADING
+# ============================================================
 
-# Production normalization
+ROOT = Path(__file__).parent
+
+
+def load_csv(filename):
+    path = ROOT / filename
+
+    if not path.exists():
+        return pd.DataFrame()
+
+    try:
+        return pd.read_csv(path, low_memory=False)
+    except Exception as e:
+        st.error(f"Unable to load {filename}: {e}")
+        return pd.DataFrame()
+
+
+prod = load_csv("fact_crop_production_selected.csv")
+trade = load_csv("trade_selected_2015_2024.csv")
+supply = load_csv("result (2).csv")
+
+
+# ============================================================
+# PRODUCTION NORMALIZATION
+# ============================================================
+
 if not prod.empty:
-    lc={c.lower():c for c in prod.columns}
-    area=lc.get("area") or lc.get("country_name_en")
-    item=lc.get("item")
-    year=lc.get("year")
-    val=lc.get("value") or lc.get("production_tonnes")
-    prod["_area"]=prod[area].astype(str); prod["_item"]=prod[item].astype(str)
-    prod["_year"]=pd.to_numeric(prod[year],errors="coerce")
-    prod["_value"]=pd.to_numeric(prod[val],errors="coerce")
 
-items=sorted(prod["_item"].dropna().unique())
-with st.sidebar:
-    st.markdown("## 🌍 GCI")
-    st.caption("GLOBAL CROP INTELLIGENCE")
-    page=st.radio("MODULE",[
-        "Real Country Map","Subnational Drill-down","Country Comparison",
-        "Growth & CAGR","Yield Efficiency","Trade Dependency",
-        "Supply-Demand Balance","Production HHI","Volatility",
-        "Forecasting","Climate Risk","Agricultural Prices",
-        "Automatic Insights","Search Country/Crop","Download Data",
-        "Data Quality / Provenance"
-    ])
-    crop=st.selectbox("Crop",items,index=items.index("Wheat") if "Wheat" in items else 0)
-    yrs=sorted(prod["_year"].dropna().astype(int).unique())
-    yr=st.slider("Year",min(yrs),max(yrs),max(yrs))
+    lower_cols = {
+        str(c).lower().strip(): c
+        for c in prod.columns
+    }
 
-# Production is the default analytical element. The source contains separate
-# rows for Production, Area harvested and Yield; never mix these into one metric.
-if "Element" in prod.columns:
-    prod_element = prod[prod["Element"].astype(str).str.strip().str.lower().eq("production")].copy()
-else:
-    prod_element = prod.copy()
-x=prod_element[(prod_element["_item"]==crop)&(prod_element["_year"]==yr)].copy()
+    area_col = (
+        lower_cols.get("area")
+        or lower_cols.get("country")
+        or lower_cols.get("country_name_en")
+    )
 
-def card(a,b,c=""):
-    st.markdown(f'<div class="card"><div class="small">{a}</div><div class="big">{b}</div><div class="small">{c}</div></div>',unsafe_allow_html=True)
+    item_col = lower_cols.get("item")
+    year_col = lower_cols.get("year")
+    value_col = lower_cols.get("value")
 
-def hist_country(country):
-    h=prod_element[(prod_element["_item"]==crop)&(prod_element["_area"]==country)].groupby("_year",as_index=False)["_value"].sum()
-    return h.sort_values("_year")
+    if not all([area_col, item_col, year_col, value_col]):
+        st.error("Production dataset does not contain the expected fields.")
+        st.stop()
 
-def cagr(h):
-    if len(h)<2 or h["_value"].iloc[0]<=0:return np.nan
-    n=h["_year"].iloc[-1]-h["_year"].iloc[0]
-    return (h["_value"].iloc[-1]/h["_value"].iloc[0])**(1/n)-1 if n else np.nan
+    prod["_area"] = prod[area_col].astype(str).str.strip()
+    prod["_item"] = prod[item_col].astype(str).str.strip()
+    prod["_year"] = pd.to_numeric(
+        prod[year_col],
+        errors="coerce"
+    )
+    prod["_value"] = pd.to_numeric(
+        prod[value_col],
+        errors="coerce"
+    )
 
-# 1 World command
 
-# Exact requested-feature pages not requiring synthetic data
-if page=="Subnational Drill-down":
-    st.title("🗺️ State / Province / District Drill-down")
-    st.info("FAO Data Lab publishes genuine Admin-1/Admin-2 agricultural production data. This project is structured to join those observations by country, crop, year and administrative level; it never divides national totals into fake subnational values.")
-    st.write("Current supplied production file is national/reporting-area level. Subnational layers become visible when the corresponding FAO Data Lab observations are connected.")
-elif page=="Trade Dependency":
-    st.title("🚢 Trade Dependency")
-    st.info("Trade dependency is calculated only when matching production and import observations exist for the same country, crop and year. The supplied trade slice is retained as the source layer.")
-elif page=="Supply-Demand Balance":
-    st.title("📦 Supply-Demand Balance")
-    st.warning("The supplied Food Balance file is an Almonds, in shell slice (2010–2023). Full multi-commodity balance requires the complete FAOSTAT Food Balances dataset.")
-elif page=="Climate Risk":
-    st.title("🌦️ Climate Risk")
-    st.warning("No climate observations were supplied. This module is a real-data connector only; no synthetic climate risk scores are generated.")
-elif page=="Agricultural Prices":
-    st.title("💰 Agricultural Prices")
-    st.warning("No agricultural price observations were supplied. This module remains a real-data connector only.")
-elif page=="Real Country Map":
-    st.title("🌍 Real Interactive Country Map")
-    st.caption("The production dataset is national/reporting-area based. A true choropleth is enabled when a reliable ISO3 geography key is present.")
-    # Build a reliable ISO3 key from FAOSTAT M49 Area Code where possible.
-    def to_iso3(v):
-        try:
-            if pycountry is not None:
-                return pycountry.countries.get(numeric=str(int(v)).zfill(3)).alpha_3
-        except Exception:
-            pass
-        return None
-    iso_col = next((c for c in x.columns if c.lower() in ["area code","area_code"]), None)
-    if iso_col:
-        x["_iso3"] = x[iso_col].map(to_iso3)
-    else:
-        x["_iso3"] = None
-    mapped=x[x["_iso3"].notna()].copy()
-    if len(mapped):
-        fig=px.choropleth(
-            mapped, locations="_iso3", color="_value", hover_name="_area",
-            projection="natural earth",
-            color_continuous_scale="Viridis",
-            labels={"_value":"Production"}
+if prod.empty:
+    st.error("Production dataset is missing.")
+    st.stop()
+
+
+# ============================================================
+# HELPERS
+# ============================================================
+
+def production_rows():
+    if "Element" in prod.columns:
+        return prod[
+            prod["Element"]
+            .astype(str)
+            .str.strip()
+            .str.lower()
+            .eq("production")
+        ].copy()
+
+    return prod.copy()
+
+
+prod_element = production_rows()
+
+items = sorted(
+    prod["_item"]
+    .dropna()
+    .unique()
+)
+
+
+years = sorted(
+    prod["_year"]
+    .dropna()
+    .astype(int)
+    .unique()
+)
+
+
+def card(title, value, subtitle=""):
+    st.markdown(
+        f"""
+        <div class="card">
+            <div class="small">{title}</div>
+            <div class="big">{value}</div>
+            <div class="small">{subtitle}</div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+
+def insight(title, text):
+    st.markdown(
+        f"""
+        <div class="insight">
+            <b>{title}</b><br>
+            {text}
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+
+def iso3_from_m49(value):
+
+    try:
+
+        if pycountry is None:
+            return None
+
+        code = str(int(float(value))).zfill(3)
+
+        country = pycountry.countries.get(
+            numeric=code
         )
-        fig.update_layout(margin=dict(l=0,r=0,t=20,b=0),height=560)
-        st.plotly_chart(fig,use_container_width=True)
-        st.caption(f"Real country geometry: {len(mapped)} reporting areas mapped to ISO3. Source data: FAOSTAT.")
+
+        if country:
+            return country.alpha_3
+
+    except Exception:
+        pass
+
+    return None
+
+
+def history(country, crop):
+    h = prod_element[
+        (prod_element["_area"] == country) &
+        (prod_element["_item"] == crop)
+    ]
+
+    return (
+        h.groupby(
+            "_year",
+            as_index=False
+        )["_value"]
+        .sum()
+        .sort_values("_year")
+    )
+
+
+def calculate_cagr(series):
+
+    if len(series) < 2:
+        return np.nan
+
+    first = series["_value"].iloc[0]
+    last = series["_value"].iloc[-1]
+
+    if first <= 0:
+        return np.nan
+
+    years_diff = (
+        series["_year"].iloc[-1]
+        - series["_year"].iloc[0]
+    )
+
+    if years_diff <= 0:
+        return np.nan
+
+    return (
+        (last / first) ** (1 / years_diff) - 1
+    )
+
+
+# ============================================================
+# SIDEBAR
+# ============================================================
+
+with st.sidebar:
+
+    st.markdown(
+        """
+        <div class="gci-brand">
+            <div class="gci-orb"></div>
+            <div>
+                <div class="gci-title">GCI</div>
+                <div class="gci-sub">
+                    GLOBAL CROP INTELLIGENCE
+                </div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    st.caption("COMMAND CENTER")
+
+    page = st.radio(
+        "MODULE",
+        [
+            "🌍 Real Country Map",
+            "🗺️ Subnational Drill-down",
+            "🔄 Country Comparison",
+            "📈 Growth & CAGR",
+            "🌾 Yield Efficiency",
+            "🚢 Trade Dependency",
+            "📦 Supply-Demand Balance",
+            "🔥 Production HHI",
+            "📉 Volatility Analysis",
+            "🔮 Forecasting",
+            "🌦️ Climate Risk",
+            "💰 Agricultural Prices",
+            "💡 Automatic Insights",
+            "🔍 Search Country/Crop",
+            "📊 Download Filtered Data",
+            "📚 Data Quality / Provenance"
+        ]
+    )
+
+    crop = st.selectbox(
+        "Crop",
+        items,
+        index=(
+            items.index("Wheat")
+            if "Wheat" in items
+            else 0
+        )
+    )
+
+    year = st.slider(
+        "Year",
+        min_value=min(years),
+        max_value=max(years),
+        value=max(years)
+    )
+
+
+# ============================================================
+# FILTERED DATA
+# ============================================================
+
+x = prod_element[
+    (prod_element["_item"] == crop) &
+    (prod_element["_year"] == year)
+].copy()
+
+
+# ============================================================
+# 1. REAL COUNTRY MAP
+# ============================================================
+
+if page == "🌍 Real Country Map":
+
+    st.markdown(
+        """
+        <div class="hero">
+            <div class="eyebrow">
+                GLOBAL PRODUCTION INTELLIGENCE
+            </div>
+            <h1>🌍 Interactive Crop Production Map</h1>
+            <p>
+                Explore production intensity by country,
+                crop and year.
+            </p>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    map_df = x.copy()
+
+    code_col = next(
+        (
+            c for c in map_df.columns
+            if str(c).lower().replace("_", " ")
+            in [
+                "area code",
+                "m49 code",
+                "m49"
+            ]
+        ),
+        None
+    )
+
+    if code_col:
+
+        map_df["_iso3"] = (
+            map_df[code_col]
+            .map(iso3_from_m49)
+        )
+
     else:
-        st.warning("No reliable geographic codes could be mapped in this extract. The dashboard will not invent boundaries.")
-elif page=="Country Comparison":
-    st.title("🔄 Country vs Country Comparison")
-    cs=sorted(x["_area"].unique())
-    if len(cs)>=2:
-        a,b=st.columns(2)
-        c1=a.selectbox("Country A",cs)
-        c2=b.selectbox("Country B",cs,index=1)
-        vals=x.set_index("_area")["_value"]
-        st.dataframe(pd.DataFrame({"Country":[c1,c2],"Production":[vals.get(c1,np.nan),vals.get(c2,np.nan)]}),use_container_width=True,hide_index=True)
-elif page=="Growth & CAGR":
-    st.title("📈 Growth & CAGR")
-    st.caption("Compound annual growth is calculated from the selected crop's observed production history.")
-elif page=="Yield Efficiency":
-    st.title("🌾 Yield Efficiency")
-    st.caption("Yield is reported by FAOSTAT as harvested production per hectare where the yield element is available.")
-elif page=="Production HHI":
-    st.title("🔥 Production Concentration / HHI")
-    sh=x["_value"]/x["_value"].sum()
-    st.metric("HHI",f"{(sh**2).sum()*10000:,.0f}")
-elif page=="Volatility":
-    st.title("📉 Volatility Analysis")
-    st.caption("Year-over-year production volatility is calculated from observed production history.")
-elif page=="Forecasting":
-    st.title("🔮 Forecasting")
-    st.info("The baseline forecast uses an explainable trend model. It is clearly labelled as an analytical estimate, not an official FAO forecast.")
-elif page=="Automatic Insights":
-    st.title("💡 Automatic Insight Cards")
+
+        map_df["_iso3"] = None
+
+    map_df = map_df[
+        map_df["_iso3"].notna()
+        & map_df["_value"].notna()
+    ].copy()
+
+    if len(map_df):
+
+        total = map_df["_value"].sum()
+
+        leader = map_df.loc[
+            map_df["_value"].idxmax()
+        ]
+
+        leader_share = (
+            leader["_value"] / total * 100
+            if total
+            else 0
+        )
+
+        k1, k2, k3, k4 = st.columns(4)
+
+        with k1:
+            card(
+                "SELECTED CROP",
+                crop,
+                f"Reporting year {year}"
+            )
+
+        with k2:
+            card(
+                "GLOBAL PRODUCTION",
+                f"{total / 1e6:,.2f} M",
+                "reported units"
+            )
+
+        with k3:
+            card(
+                "COUNTRIES MAPPED",
+                f"{len(map_df):,}",
+                "valid ISO3 geography"
+            )
+
+        with k4:
+            card(
+                "TOP PRODUCER",
+                leader["_area"],
+                f"{leader_share:.1f}% of mapped output"
+            )
+
+        st.markdown("")
+
+        fig = px.choropleth(
+            map_df,
+            locations="_iso3",
+            locationmode="ISO-3",
+            color="_value",
+            hover_name="_area",
+            custom_data=[
+                "_value",
+                "_iso3"
+            ],
+            projection="natural earth",
+            color_continuous_scale=[
+                "#07111e",
+                "#083b4d",
+                "#087c91",
+                "#20c6d9",
+                "#7af2df"
+            ],
+            labels={
+                "_value": "Production"
+            }
+        )
+
+        fig.update_traces(
+            marker_line_color="#17384d",
+            marker_line_width=.55,
+            hovertemplate=(
+                "<b>%{hovertext}</b><br>"
+                "Production: %{customdata[0]:,.0f}<br>"
+                "ISO3: %{customdata[1]}"
+                "<extra></extra>"
+            )
+        )
+
+        fig.update_geos(
+            showframe=False,
+            showcoastlines=True,
+            coastlinecolor="#315268",
+            coastlinewidth=.7,
+            showcountries=True,
+            countrycolor="#25465a",
+            countrywidth=.55,
+            showland=True,
+            landcolor="#07121e",
+            showocean=True,
+            oceancolor="#030914",
+            showlakes=True,
+            lakecolor="#04101b",
+            bgcolor="rgba(0,0,0,0)"
+        )
+
+        fig.update_layout(
+            height=580,
+            margin=dict(
+                l=0,
+                r=0,
+                t=5,
+                b=5
+            ),
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor="rgba(0,0,0,0)",
+            font=dict(
+                family="Arial",
+                color="#dceaf4"
+            ),
+            coloraxis_colorbar=dict(
+                title="Production",
+                thickness=12,
+                len=.65,
+                outlinewidth=0
+            ),
+            hoverlabel=dict(
+                bgcolor="#081522",
+                bordercolor="#45e5ff",
+                font=dict(
+                    color="#ffffff",
+                    size=12
+                )
+            )
+        )
+
+        st.plotly_chart(
+            fig,
+            use_container_width=True,
+            config={
+                "displayModeBar": True,
+                "displaylogo": False,
+                "scrollZoom": True,
+                "responsive": True
+            }
+        )
+
+        st.markdown("### Executive Signals")
+
+        a, b, c = st.columns(3)
+
+        with a:
+            insight(
+                "🏆 Production Leader",
+                f"{leader['_area']} leads {crop} "
+                f"production with "
+                f"{leader['_value']:,.0f} reported units."
+            )
+
+        top5_share = (
+            map_df.nlargest(5, "_value")["_value"].sum()
+            / total * 100
+            if total
+            else 0
+        )
+
+        with b:
+            insight(
+                "🔥 Concentration",
+                f"The top five mapped producers "
+                f"account for {top5_share:.1f}% "
+                f"of reported output."
+            )
+
+        with c:
+            insight(
+                "📡 Coverage",
+                f"{len(map_df):,} reporting areas "
+                f"have reliable geographic identifiers."
+            )
+
+        st.markdown("### 🌾 Top Producers")
+
+        table = (
+            map_df
+            .nlargest(15, "_value")
+            [
+                [
+                    "_area",
+                    "_value",
+                    "_iso3"
+                ]
+            ]
+            .rename(
+                columns={
+                    "_area": "Country",
+                    "_value": "Production",
+                    "_iso3": "ISO3"
+                }
+            )
+        )
+
+        st.dataframe(
+            table,
+            use_container_width=True,
+            hide_index=True
+        )
+
+    else:
+
+        st.warning(
+            "No reliable geographic identifier is available "
+            "for this crop/year selection."
+        )
+
+
+# ============================================================
+# 2. SUBNATIONAL DRILL-DOWN
+# ============================================================
+
+elif page == "🗺️ Subnational Drill-down":
+
+    st.markdown(
+        """
+        <div class="hero">
+            <div class="eyebrow">GEOGRAPHIC DRILL-DOWN</div>
+            <h1>🗺️ State / Province / District</h1>
+            <p>Explore genuine administrative observations.</p>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    st.warning(
+        "The supplied production dataset is national/reporting-area "
+        "level. No state/province/district observations were supplied."
+    )
+
+    insight(
+        "Data integrity rule",
+        "National totals are never divided into artificial "
+        "state or district values."
+    )
+
+
+# ============================================================
+# 3. COUNTRY COMPARISON
+# ============================================================
+
+elif page == "🔄 Country Comparison":
+
+    st.markdown(
+        """
+        <div class="hero">
+            <div class="eyebrow">BENCHMARKING</div>
+            <h1>🔄 Country vs Country</h1>
+            <p>Compare production performance using the same crop.</p>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    countries = sorted(
+        x["_area"].dropna().unique()
+    )
+
+    if len(countries) >= 2:
+
+        a, b = st.columns(2)
+
+        with a:
+            country_a = st.selectbox(
+                "Country A",
+                countries,
+                index=0
+            )
+
+        with b:
+            country_b = st.selectbox(
+                "Country B",
+                countries,
+                index=1
+            )
+
+        va = x[
+            x["_area"] == country_a
+        ]["_value"].sum()
+
+        vb = x[
+            x["_area"] == country_b
+        ]["_value"].sum()
+
+        ca, cb, cc = st.columns(3)
+
+        with ca:
+            card(
+                country_a,
+                f"{va:,.0f}",
+                crop
+            )
+
+        with cb:
+            card(
+                country_b,
+                f"{vb:,.0f}",
+                crop
+            )
+
+        with cc:
+            difference = va - vb
+
+            card(
+                "DIFFERENCE",
+                f"{difference:,.0f}",
+                f"{country_a} − {country_b}"
+            )
+
+        comparison = pd.DataFrame({
+            "Country":[
+                country_a,
+                country_b
+            ],
+            "Production":[
+                va,
+                vb
+            ]
+        })
+
+        st.dataframe(
+            comparison,
+            use_container_width=True,
+            hide_index=True
+        )
+
+    else:
+        st.info("Not enough countries for comparison.")
+
+
+# ============================================================
+# 4. GROWTH & CAGR
+# ============================================================
+
+elif page == "📈 Growth & CAGR":
+
+    st.markdown(
+        """
+        <div class="hero">
+            <div class="eyebrow">LONG-TERM PERFORMANCE</div>
+            <h1>📈 Growth & CAGR</h1>
+            <p>Rank countries by observed production growth.</p>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    if len(years) >= 2:
+
+        start_year = st.select_slider(
+            "Start year",
+            options=years,
+            value=years[max(0, len(years)-10)]
+        )
+
+        end_year = st.select_slider(
+            "End year",
+            options=years,
+            value=years[-1]
+        )
+
+        if end_year > start_year:
+
+            start = prod_element[
+                (prod_element["_item"] == crop) &
+                (prod_element["_year"] == start_year)
+            ]
+
+            end = prod_element[
+                (prod_element["_item"] == crop) &
+                (prod_element["_year"] == end_year)
+            ]
+
+            s = start.groupby(
+                "_area"
+            )["_value"].sum()
+
+            e = end.groupby(
+                "_area"
+            )["_value"].sum()
+
+            growth = pd.DataFrame({
+                "Start":s,
+                "End":e
+            }).dropna()
+
+            growth = growth[
+                (growth["Start"] > 0) &
+                (growth["End"] >= 0)
+            ]
+
+            growth["CAGR %"] = (
+                (
+                    growth["End"]
+                    / growth["Start"]
+                )
+                ** (
+                    1 / (end_year - start_year)
+                )
+                - 1
+            ) * 100
+
+            st.dataframe(
+                growth
+                .sort_values(
+                    "CAGR %",
+                    ascending=False
+                )
+                .head(50),
+                use_container_width=True
+            )
+
+
+# ============================================================
+# 5. YIELD EFFICIENCY
+# ============================================================
+
+elif page == "🌾 Yield Efficiency":
+
+    st.markdown(
+        """
+        <div class="hero">
+            <div class="eyebrow">PRODUCTIVITY</div>
+            <h1>🌾 Yield Efficiency</h1>
+            <p>Compare crop yield across reporting areas.</p>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    if "Element" in prod.columns:
+
+        yield_df = prod[
+            (prod["_item"] == crop) &
+            (prod["_year"] == year) &
+            (
+                prod["Element"]
+                .astype(str)
+                .str.lower()
+                .str.contains("yield")
+            )
+        ].copy()
+
+        if len(yield_df):
+
+            yield_df["_yield"] = yield_df["_value"]
+
+            result = (
+                yield_df
+                .groupby("_area")["_yield"]
+                .mean()
+                .sort_values(
+                    ascending=False
+                )
+                .reset_index()
+            )
+
+            result.columns = [
+                "Country",
+                "Yield"
+            ]
+
+            st.dataframe(
+                result.head(50),
+                use_container_width=True,
+                hide_index=True
+            )
+
+            chart = result.head(20).sort_values(
+                "Yield"
+            )
+
+            fig = px.bar(
+                chart,
+                x="Yield",
+                y="Country",
+                orientation="h",
+                title=f"{crop} yield — {year}"
+            )
+
+            fig.update_layout(
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                font_color="#dbe7f3"
+            )
+
+            st.plotly_chart(
+                fig,
+                use_container_width=True
+            )
+
+        else:
+            st.info(
+                "Yield rows are not available for this selection."
+            )
+
+
+# ============================================================
+# 6. TRADE DEPENDENCY
+# ============================================================
+
+elif page == "🚢 Trade Dependency":
+
+    st.markdown(
+        """
+        <div class="hero">
+            <div class="eyebrow">TRADE EXPOSURE</div>
+            <h1>🚢 Trade Dependency</h1>
+            <p>Compare imports with domestic production.</p>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    if trade.empty:
+
+        st.error(
+            "Trade dataset is unavailable."
+        )
+
+    else:
+
+        trade_items = sorted(
+            trade["Item"]
+            .dropna()
+            .astype(str)
+            .unique()
+        )
+
+        selected_trade_crop = st.selectbox(
+            "Trade crop",
+            trade_items,
+            index=(
+                trade_items.index(crop)
+                if crop in trade_items
+                else 0
+            )
+        )
+
+        reporter_col = "Reporter Countries"
+
+        t = trade[
+            trade["Item"].astype(str)
+            == selected_trade_crop
+        ].copy()
+
+        t["_value"] = pd.to_numeric(
+            t["Value"],
+            errors="coerce"
+        )
+
+        imports = t[
+            t["Element"]
+            .astype(str)
+            .str.lower()
+            .eq("import quantity")
+        ]
+
+        exports = t[
+            t["Element"]
+            .astype(str)
+            .str.lower()
+            .eq("export quantity")
+        ]
+
+        imp = (
+            imports
+            .groupby(reporter_col)["_value"]
+            .sum()
+        )
+
+        exp = (
+            exports
+            .groupby(reporter_col)["_value"]
+            .sum()
+        )
+
+        p = prod_element[
+            prod_element["_item"]
+            == selected_trade_crop
+        ]
+
+        p = (
+            p.groupby("_area")["_value"]
+            .sum()
+        )
+
+        result = pd.DataFrame({
+            "Imports":imp,
+            "Exports":exp,
+            "Production":p
+        }).fillna(0)
+
+        result["Import Dependency %"] = np.where(
+            result["Production"] > 0,
+            result["Imports"]
+            / result["Production"]
+            * 100,
+            np.nan
+        )
+
+        st.dataframe(
+            result
+            .sort_values(
+                "Import Dependency %",
+                ascending=False
+            )
+            .head(50),
+            use_container_width=True
+        )
+
+
+# ============================================================
+# 7. SUPPLY-DEMAND BALANCE
+# ============================================================
+
+elif page == "📦 Supply-Demand Balance":
+
+    st.markdown(
+        """
+        <div class="hero">
+            <div class="eyebrow">FOOD BALANCE</div>
+            <h1>📦 Supply-Demand Balance</h1>
+            <p>Inspect supplied food-balance observations.</p>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    if supply.empty:
+
+        st.error(
+            "Supply dataset is unavailable."
+        )
+
+    else:
+
+        st.warning(
+            "The supplied Food Balance dataset is an "
+            "Almonds, in shell slice."
+        )
+
+        country_col = "country_name_en"
+
+        countries = sorted(
+            supply[country_col]
+            .dropna()
+            .unique()
+        )
+
+        selected_country = st.selectbox(
+            "Country",
+            countries
+        )
+
+        s = supply[
+            supply[country_col]
+            == selected_country
+        ].copy()
+
+        s["year"] = pd.to_numeric(
+            s["year"],
+            errors="coerce"
+        )
+
+        s = s.sort_values("year")
+
+        latest = s.iloc[-1]
+
+        production = latest.get(
+            "production_tonnes",
+            np.nan
+        )
+
+        imports = latest.get(
+            "import_quantity_tonnes",
+            np.nan
+        )
+
+        exports = latest.get(
+            "export_quantity_tonnes",
+            np.nan
+        )
+
+        food = latest.get(
+            "food_supply_quantity_tonnesonnes_tonnes",
+            np.nan
+        )
+
+        balance = (
+            production
+            + imports
+            - exports
+            - food
+        )
+
+        a, b, c, d = st.columns(4)
+
+        with a:
+            card(
+                "PRODUCTION",
+                f"{production:,.0f}",
+                "tonnes"
+            )
+
+        with b:
+            card(
+                "IMPORTS",
+                f"{imports:,.0f}",
+                "tonnes"
+            )
+
+        with c:
+            card(
+                "EXPORTS",
+                f"{exports:,.0f}",
+                "tonnes"
+            )
+
+        with d:
+            card(
+                "BALANCE",
+                f"{balance:,.0f}",
+                "simplified balance"
+            )
+
+        st.line_chart(
+            s.set_index("year")[
+                [
+                    "production_tonnes",
+                    "import_quantity_tonnes",
+                    "export_quantity_tonnes"
+                ]
+            ]
+        )
+
+
+# ============================================================
+# 8. PRODUCTION HHI
+# ============================================================
+
+elif page == "🔥 Production HHI":
+
+    st.markdown(
+        """
+        <div class="hero">
+            <div class="eyebrow">MARKET CONCENTRATION</div>
+            <h1>🔥 Production Concentration / HHI</h1>
+            <p>Measure concentration of global production.</p>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
     if len(x):
-        top=x.loc[x["_value"].idxmax()]
-        st.success(f"{top['_area']} is the largest reporting producer of {crop} in {yr}.")
-elif page=="Search Country/Crop":
-    st.title("🔍 Search Any Country / Crop")
-    q=st.text_input("Search")
-    if q:
-        r=prod[prod["_area"].str.contains(q,case=False,na=False)|prod["_item"].str.contains(q,case=False,na=False)]
-        st.dataframe(r[["_area","_item","_year","_value"]].head(500),use_container_width=True,hide_index=True)
-elif page=="Download Data":
-    st.title("📊 Download Filtered Data")
-    st.download_button("Download current crop/year CSV",x.to_csv(index=False).encode(),"filtered_crop_data.csv","text/csv")
-elif page=="Data Quality / Provenance":
-    st.title("📚 Data Quality / Provenance")
-    st.markdown("Source foundation: FAOSTAT. Estimated/imputed records are not silently relabelled as observations. Missing geography, climate and prices are never fabricated.")
+
+        total = x["_value"].sum()
+
+        shares = (
+            x["_value"]
+            / total
+        )
+
+        hhi = (
+            shares.pow(2).sum()
+            * 10000
+        )
+
+        top5 = (
+            x.nlargest(5, "_value")
+            ["_value"]
+            .sum()
+            / total
+            * 100
+        )
+
+        a, b = st.columns(2)
+
+        with a:
+            card(
+                "HHI",
+                f"{hhi:,.0f}",
+                "0–10,000 scale"
+            )
+
+        with b:
+            card(
+                "TOP 5 SHARE",
+                f"{top5:.1f}%",
+                "global production"
+            )
+
+        chart = (
+            x.nlargest(15, "_value")
+            .sort_values("_value")
+        )
+
+        fig = px.bar(
+            chart,
+            x="_value",
+            y="_area",
+            orientation="h",
+            title=f"{crop} production concentration"
+        )
+
+        fig.update_layout(
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor="rgba(0,0,0,0)",
+            font_color="#dbe7f3"
+        )
+
+        st.plotly_chart(
+            fig,
+            use_container_width=True
+        )
 
 
-if page=="Command Center":
-    st.title("🌍 Global Crop Intelligence")
-    st.caption("One workspace for production, supply, trade, risk and agricultural intelligence.")
-    total=x["_value"].sum(); top=x.loc[x["_value"].idxmax()] if len(x) else None
-    cols=st.columns(4)
-    for col,(a,b,c) in zip(cols,[("GLOBAL PRODUCTION",f"{total/1e6:,.2f} Mt",crop),
-                                 ("REPORTING AREAS",f"{len(x):,}",str(yr)),
-                                 ("TOP PRODUCER",top["_area"] if top is not None else "—",f"{top['_value']/1e6:,.2f} Mt" if top is not None else ""),
-                                 ("SOURCE COVERAGE",f"{int(prod['_year'].min())}–{int(prod['_year'].max())}","FAOSTAT production")]):
-        with col: card(a,b,c)
-    st.subheader("Global production")
-    iso=next((c for c in x.columns if c.lower()=="iso3"),None)
-    if iso and x[iso].astype(str).str.len().eq(3).mean()>.5:
-        fig=px.choropleth(x,locations=iso,color="_value",hover_name="_area",projection="natural earth",
-                          color_continuous_scale=["#0b2536","#0d7892","#45e5ff"])
-    else:
-        fig=px.bar(x.nlargest(25,"_value").sort_values("_value"),x="_value",y="_area",orientation="h")
-    fig.update_layout(paper_bgcolor="#091624",plot_bgcolor="#091624",font_color="#dbe7f3")
-    st.plotly_chart(fig,use_container_width=True)
+# ============================================================
+# 9. VOLATILITY
+# ============================================================
 
-# 2 Crop explorer
-elif page=="Crop Explorer":
-    st.title("🌾 Crop Explorer")
-    top=x.nlargest(30,"_value").sort_values("_value")
-    fig=px.bar(top,x="_value",y="_area",orientation="h",title=f"{crop} — producer ranking ({yr})")
-    fig.update_traces(marker_color="#45e5ff")
-    fig.update_layout(paper_bgcolor="#091624",plot_bgcolor="#091624",font_color="#dbe7f3")
-    st.plotly_chart(fig,use_container_width=True)
-    st.dataframe(x.nlargest(50,"_value")[["_area","_value"]].rename(columns={"_area":"Area","_value":"Production"}),use_container_width=True,hide_index=True)
+elif page == "📉 Volatility Analysis":
 
-# 3 Country intelligence
-elif page=="Country Intelligence":
-    st.title("🗺️ Country Intelligence")
-    country=st.selectbox("Country",sorted(x["_area"].unique()))
-    h=hist_country(country)
-    current=x[x["_area"]==country]["_value"]
-    v=float(current.iloc[0]) if len(current) else np.nan
-    rank=int(x["_value"].rank(ascending=False,method="min")[x["_area"]==country].iloc[0])
-    a,b,c=st.columns(3)
-    with a: card("PRODUCTION",f"{v:,.0f}",crop)
-    with b: card("GLOBAL RANK",f"#{rank}",str(yr))
-    with c: card("LONG-TERM CAGR",f"{cagr(h)*100:.2f}%" if pd.notna(cagr(h)) else "—","available history")
-    fig=px.line(h,x="_year",y="_value",markers=True,title=f"{crop} production history — {country}")
-    fig.update_traces(line_color="#45e5ff")
-    fig.update_layout(paper_bgcolor="#091624",plot_bgcolor="#091624",font_color="#dbe7f3")
-    st.plotly_chart(fig,use_container_width=True)
-    st.info("World → country → state/province → district is enabled only when genuine subnational data is connected. National values are never split artificially.")
+    st.markdown(
+        """
+        <div class="hero">
+            <div class="eyebrow">STABILITY ANALYTICS</div>
+            <h1>📉 Production Volatility</h1>
+            <p>Year-over-year production variability.</p>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
 
-# 4 Compare
-elif page=="Compare":
-    st.title("⚔️ Country vs Country")
-    countries=sorted(x["_area"].unique())
-    a,b=st.columns(2)
-    c1=a.selectbox("Country A",countries,index=0)
-    c2=b.selectbox("Country B",countries,index=min(1,len(countries)-1))
-    rows=[]
-    for c in [c1,c2]:
-        h=hist_country(c); cur=x[x["_area"]==c]["_value"]
-        rows.append({"Metric":"Production","Country":c,"Value":float(cur.iloc[0]) if len(cur) else np.nan})
-        rows.append({"Metric":"CAGR","Country":c,"Value":cagr(h)*100 if pd.notna(cagr(h)) else np.nan})
-    st.dataframe(pd.DataFrame(rows),use_container_width=True,hide_index=True)
-    for c in [c1,c2]:
-        h=hist_country(c); h["Country"]=c
-        st.line_chart(h.set_index("_year")["_value"],height=280)
-    st.caption("Comparison uses the same crop/year definitions for both countries.")
+    hist = (
+        prod_element[
+            prod_element["_item"] == crop
+        ]
+        .groupby(
+            ["_area", "_year"],
+            as_index=False
+        )["_value"]
+        .sum()
+        .sort_values(
+            ["_area", "_year"]
+        )
+    )
 
-# 5 Supply
-elif page=="Supply & Inventory":
-    st.title("📦 Supply & Inventory")
-    if supply.empty: st.error("Supply file unavailable.")
-    else:
-        cc="country_name_en" if "country_name_en" in supply.columns else supply.columns[0]
-        country=st.selectbox("Country",sorted(supply[cc].dropna().unique()))
-        s=supply[supply[cc]==country].sort_values("year").copy()
-        st.warning("Current supplied food-balance file is an Almonds, in shell slice.")
-        cols=[("Opening stock","opening_stocks_tonnes"),("Production","production_tonnes"),("Imports","import_quantity_tonnes"),("Stock variation","stock_variation_tonnes"),("Exports","export_quantity_tonnes")]
-        cs=st.columns(5)
-        last=s.iloc[-1]
-        for co,(lab,col) in zip(cs,cols):
-            with co: card(lab,f"{float(last[col])/1000:,.1f} kt" if col in s else "—",str(int(last.year)))
-        chart=s[["year","production_tonnes","import_quantity_tonnes","export_quantity_tonnes"]].set_index("year")
-        st.line_chart(chart)
-        st.info("Full multi-crop inventory coverage requires the full Food Balances dataset; this Almonds slice is kept clearly labelled.")
+    hist["YoY %"] = (
+        hist
+        .groupby("_area")["_value"]
+        .pct_change()
+        * 100
+    )
 
-# 6 Trade
-elif page=="Trade Network":
-    st.title("🚢 Trade Network")
-    if trade.empty: st.error("Trade slice unavailable.")
-    else:
-        st.caption(f"{len(trade):,} processed trade records are available.")
-        st.dataframe(trade.head(250),use_container_width=True,hide_index=True)
-        num=trade.select_dtypes(include=np.number)
-        st.write("Numeric trade fields:",list(num.columns))
+    volatility = (
+        hist
+        .groupby("_area")["YoY %"]
+        .std()
+        .dropna()
+        .sort_values(
+            ascending=False
+        )
+    )
 
-# 7 Growth CAGR
-elif page=="Growth & CAGR":
-    st.title("📈 Growth & CAGR")
-    years2=sorted(prod["_year"].dropna().astype(int).unique())
-    start=st.select_slider("Start year",years2,value=max(years2[0],yr-10))
-    end=st.select_slider("End year",years2,value=yr)
-    h=prod_element[(prod_element["_item"]==crop)&(prod_element["_year"].isin([start,end]))].pivot_table(index="_area",columns="_year",values="_value",aggfunc="sum").dropna()
-    h["CAGR %"]=((h[end]/h[start])**(1/(end-start))-1)*100
-    st.dataframe(h.sort_values("CAGR %",ascending=False).head(50),use_container_width=True)
+    st.dataframe(
+        volatility
+        .head(50)
+        .rename("YoY volatility %")
+        .to_frame(),
+        use_container_width=True
+    )
 
-# 8 Yield efficiency
-elif page=="Yield Efficiency":
-    st.title("🌱 Yield Efficiency")
-    y=prod[(prod["_item"]==crop)&(prod["_year"]==yr)].copy()
-    unitcol=next((c for c in y.columns if c.lower()=="unit"),None)
-    st.caption("Uses the Yield element when present in the supplied production fact table. Units remain source-defined.")
-    # element-aware if available
-    el=next((c for c in prod.columns if c.lower()=="element"),None)
-    if el:
-        yy=prod[(prod["_item"]==crop)&(prod["_year"]==yr)&prod[el].astype(str).str.contains("Yield",case=False,na=False)].copy()
-        if len(yy):
-            yy["_yield"] = yy["_value"]
-            st.dataframe(yy[["_area","_yield"]].sort_values("_yield",ascending=False).head(50),use_container_width=True,hide_index=True)
-        else: st.info("Yield rows are not present in this selected slice.")
-    else: st.info("Yield element key is not available in the selected file.")
+    fig = px.bar(
+        volatility.head(20).reset_index(),
+        x="YoY %",
+        y="_area",
+        orientation="h",
+        title=f"{crop} — highest volatility"
+    )
 
-# 9 HHI
-elif page=="Concentration HHI":
-    st.title("🎯 Production Concentration (HHI)")
-    shares=x["_value"]/x["_value"].sum()
-    hhi=float((shares**2).sum()*10000)
-    a,b=st.columns(2)
-    with a: card("GLOBAL HHI",f"{hhi:,.0f}",crop)
-    with b: card("TOP 5 SHARE",f"{x.nlargest(5,'_value')['_value'].sum()/x['_value'].sum()*100:.1f}%","production concentration")
-    st.bar_chart(x.nlargest(15,"_value").set_index("_area")["_value"])
+    fig.update_layout(
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font_color="#dbe7f3"
+    )
 
-# 10 Volatility
-elif page=="Volatility":
-    st.title("📉 Production Volatility")
-    hist=prod_element[prod_element["_item"]==crop].groupby(["_area","_year"])["_value"].sum().reset_index()
-    hist["YoY %"]=hist.groupby("_area")["_value"].pct_change()*100
-    vol=hist.groupby("_area")["YoY %"].std().dropna().sort_values(ascending=False)
-    st.dataframe(vol.head(50).rename("YoY volatility %"),use_container_width=True)
-    st.bar_chart(vol.head(20))
+    st.plotly_chart(
+        fig,
+        use_container_width=True
+    )
 
-# 11 Forecast
-elif page=="Forecast":
-    st.title("🔮 Transparent Baseline Forecast")
-    country=st.selectbox("Country",sorted(x["_area"].unique()))
-    h=hist_country(country)
-    if len(h)>=5:
-        coef=np.polyfit(h["_year"],h["_value"],1)
-        future=np.arange(h["_year"].max()+1,h["_year"].max()+4)
-        pred=np.maximum(np.polyval(coef,future),0)
-        fc=pd.DataFrame({"year":future,"value":pred})
-        fig=px.line(h,x="_year",y="_value",markers=True,title=f"{crop} — observed + baseline forecast")
-        fig.add_scatter(x=fc.year,y=fc.value,mode="lines+markers",name="Baseline forecast")
-        fig.update_layout(paper_bgcolor="#091624",plot_bgcolor="#091624",font_color="#dbe7f3")
-        st.plotly_chart(fig,use_container_width=True)
-    st.info("Forecast is a simple explainable trend baseline, not an official FAO forecast.")
 
-# 12 Climate
-elif page=="Climate Layer":
-    st.title("🌦️ Climate Layer")
-    st.warning("Climate observations are not present in the supplied files, so this module is intentionally marked as a data connector.")
-    st.markdown("**Ready connector fields:** country/ISO3 • year • temperature anomaly • precipitation anomaly • drought indicator • crop season.")
-    st.info("No synthetic climate values are generated.")
+# ============================================================
+# 10. FORECASTING
+# ============================================================
 
-# 13 Price
-elif page=="Price Layer":
-    st.title("💰 Price Layer")
-    st.warning("Agricultural price observations are not present in the supplied files.")
-    st.markdown("**Ready connector fields:** country • crop • year • price • currency • market • source.")
-    st.info("No synthetic prices are generated.")
+elif page == "🔮 Forecasting":
 
-# 14 Insights
-elif page=="Insights":
-    st.title("💡 Automated Insights")
+    st.markdown(
+        """
+        <div class="hero">
+            <div class="eyebrow">FORWARD VIEW</div>
+            <h1>🔮 Production Forecast</h1>
+            <p>Transparent baseline trend forecast.</p>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    countries = sorted(
+        x["_area"].dropna().unique()
+    )
+
+    if countries:
+
+        country = st.selectbox(
+            "Country",
+            countries
+        )
+
+        h = history(
+            country,
+            crop
+        )
+
+        if len(h) >= 5:
+
+            coefficients = np.polyfit(
+                h["_year"],
+                h["_value"],
+                1
+            )
+
+            future_years = np.arange(
+                int(h["_year"].max()) + 1,
+                int(h["_year"].max()) + 4
+            )
+
+            forecast_values = np.maximum(
+                np.polyval(
+                    coefficients,
+                    future_years
+                ),
+                0
+            )
+
+            forecast = pd.DataFrame({
+                "Year":future_years,
+                "Production":forecast_values
+            })
+
+            fig = px.line(
+                h,
+                x="_year",
+                y="_value",
+                markers=True,
+                title=f"{crop} — {country}"
+            )
+
+            fig.add_scatter(
+                x=forecast["Year"],
+                y=forecast["Production"],
+                mode="lines+markers",
+                name="Baseline forecast"
+            )
+
+            fig.update_layout(
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                font_color="#dbe7f3"
+            )
+
+            st.plotly_chart(
+                fig,
+                use_container_width=True
+            )
+
+            st.dataframe(
+                forecast,
+                use_container_width=True,
+                hide_index=True
+            )
+
+            st.info(
+                "This is an explainable trend baseline, "
+                "not an official FAO forecast."
+            )
+
+        else:
+
+            st.info(
+                "At least five historical observations "
+                "are required."
+            )
+
+
+# ============================================================
+# 11. CLIMATE RISK
+# ============================================================
+
+elif page == "🌦️ Climate Risk":
+
+    st.markdown(
+        """
+        <div class="hero">
+            <div class="eyebrow">CLIMATE INTELLIGENCE</div>
+            <h1>🌦️ Climate Risk Layer</h1>
+            <p>Prepared connector for real climate observations.</p>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    st.warning(
+        "No climate dataset was supplied with this project."
+    )
+
+    st.markdown(
+        """
+        **Expected real-data fields**
+
+        - Country / ISO3
+        - Year
+        - Temperature anomaly
+        - Precipitation anomaly
+        - Drought indicator
+        - Crop season
+
+        No synthetic climate-risk scores are generated.
+        """
+    )
+
+
+# ============================================================
+# 12. AGRICULTURAL PRICES
+# ============================================================
+
+elif page == "💰 Agricultural Prices":
+
+    st.markdown(
+        """
+        <div class="hero">
+            <div class="eyebrow">MARKET PRICES</div>
+            <h1>💰 Agricultural Price Layer</h1>
+            <p>Prepared connector for real price observations.</p>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    st.warning(
+        "No agricultural price dataset was supplied."
+    )
+
+    st.markdown(
+        """
+        **Expected real-data fields**
+
+        - Country
+        - Crop
+        - Year
+        - Price
+        - Currency
+        - Market
+        - Source
+        """
+    )
+
+
+# ============================================================
+# 13. AUTOMATIC INSIGHTS
+# ============================================================
+
+elif page == "💡 Automatic Insights":
+
+    st.markdown(
+        """
+        <div class="hero">
+            <div class="eyebrow">DECISION SUPPORT</div>
+            <h1>💡 Automatic Insight Cards</h1>
+            <p>Automatically generated observations from supplied data.</p>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
     if len(x):
-        top=x.nlargest(1,"_value").iloc[0]
-        share=top["_value"]/x["_value"].sum()*100
-        hhi=(x["_value"]/x["_value"].sum()).pow(2).sum()*10000
-        st.markdown(f'<div class="insight"><b>Supply leader:</b> {top["_area"]} is the largest reporting producer of {crop} in {yr}.</div>',unsafe_allow_html=True)
-        st.markdown(f'<div class="insight"><b>Concentration:</b> the production HHI is {hhi:,.0f}; the largest producer represents {share:.1f}% of reported production.</div>',unsafe_allow_html=True)
-        st.markdown(f'<div class="insight"><b>Data scope:</b> {len(x):,} reporting areas are available for this crop/year in the supplied production layer.</div>',unsafe_allow_html=True)
 
-# 15 Search & export
-elif page=="Search & Export":
-    st.title("🔎 Search & Export")
-    q=st.text_input("Search country or crop")
-    if q:
-        mask=prod["_area"].str.contains(q,case=False,na=False)|prod["_item"].str.contains(q,case=False,na=False)
-        st.dataframe(prod.loc[mask,["_area","_item","_year","_value"]].head(500),use_container_width=True,hide_index=True)
-    st.download_button("⬇️ Download current crop/year data",x.to_csv(index=False).encode(),"crop_year_filtered.csv","text/csv")
+        total = x["_value"].sum()
 
-# 16 Provenance
-else:
-    st.title("📚 Data Provenance")
-    st.markdown("""
-**Source family:** FAOSTAT
+        leader = x.loc[
+            x["_value"].idxmax()
+        ]
 
-**Production:** Crops and Livestock Products  
-**Supply:** Food Balance / Food Supply Utilization Accounts  
-**Trade:** Detailed Trade Matrix
+        leader_share = (
+            leader["_value"]
+            / total
+            * 100
+            if total
+            else 0
+        )
 
-### Integrity rules
-- Source units are preserved.
-- Estimated/imputed flags are not silently removed.
-- National data are not converted into fake state/district values.
-- Forecasts are labelled as analytical baselines.
-- Climate and price modules remain inactive until real source data are connected.
-""")
-    st.dataframe(pd.DataFrame({
-        "Layer":["Production","Supply / Inventory","Trade","Climate","Prices"],
-        "Status":["Loaded","Almonds slice loaded","Selected slice loaded","Connector only","Connector only"],
-        "Rule":["Real supplied data","No multi-crop claim","Processed source slice","No synthetic values","No synthetic values"]
-    }),use_container_width=True,hide_index=True)
+        shares = (
+            x["_value"]
+            / total
+        )
+
+        hhi = (
+            shares.pow(2).sum()
+            * 10000
+        )
+
+        top5_share = (
+            x.nlargest(5, "_value")["_value"].sum()
+            / total
+            * 100
+            if total
+            else 0
+        )
+
+        insight(
+            "🏆 Production Leader",
+            f"{leader['_area']} is the largest "
+            f"reporting producer of {crop} in {year}."
+        )
+
+        insight(
+            "📊 Leader Share",
+            f"{leader['_area']} represents "
+            f"{leader_share:.1f}% of mapped production."
+        )
+
+        insight(
+            "🔥 Concentration",
+            f"Production HHI is {hhi:,.0f}."
+        )
+
+        insight(
+            "🌍 Top Five",
+            f"The five largest producers account "
+            f"for {top5_share:.1f}% of reported output."
+        )
+
+        insight(
+            "📡 Coverage",
+            f"{len(x):,} reporting areas are available "
+            f"for this crop/year."
+        )
+
+
+# ============================================================
+# 14. SEARCH ANY COUNTRY / CROP
+# ============================================================
+
+elif page == "🔍 Search Country/Crop":
+
+    st.markdown(
+        """
+        <div class="hero">
+            <div class="eyebrow">GLOBAL SEARCH</div>
+            <h1>🔍 Search Country / Crop</h1>
+            <p>Search the supplied production dataset.</p>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    query = st.text_input(
+        "Search any country or crop",
+        placeholder="Example: India, Wheat, Rice..."
+    )
+
+    if query:
+
+        mask = (
+            prod["_area"]
+            .str.contains(
+                query,
+                case=False,
+                na=False
+            )
+            |
+            prod["_item"]
+            .str.contains(
+                query,
+                case=False,
+                na=False
+            )
+        )
+
+        result = prod.loc[
+            mask,
+            [
+                "_area",
+                "_item",
+                "_year",
+                "_value"
+            ]
+        ].copy()
+
+        result.columns = [
+            "Country",
+            "Crop",
+            "Year",
+            "Value"
+        ]
+
+        st.dataframe(
+            result.head(1000),
+            use_container_width=True,
+            hide_index=True
+        )
+
+
+# ============================================================
+# 15. DOWNLOAD FILTERED DATA
+# ============================================================
+
+elif page == "📊 Download Filtered Data":
+
+    st.markdown(
+        """
+        <div class="hero">
+            <div class="eyebrow">DATA EXPORT</div>
+            <h1>📊 Download Filtered Data</h1>
+            <p>Export the current crop and year selection.</p>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    export_df = x.copy()
+
+    st.write(
+        f"**Rows available:** {len(export_df):,}"
+    )
+
+    st.dataframe(
+        export_df.head(100),
+        use_container_width=True,
+        hide_index=True
+    )
+
+    st.download_button(
+        "⬇️ Download CSV",
+        data=export_df.to_csv(
+            index=False
+        ).encode("utf-8"),
+        file_name=(
+            f"{crop.replace(' ','_')}_{year}.csv"
+        ),
+        mime="text/csv"
+    )
+
+
+# ============================================================
+# 16. DATA QUALITY / PROVENANCE
+# ============================================================
+
+elif page == "📚 Data Quality / Provenance":
+
+    st.markdown(
+        """
+        <div class="hero">
+            <div class="eyebrow">TRUST & TRACEABILITY</div>
+            <h1>📚 Data Quality / Provenance</h1>
+            <p>Understand exactly what is supplied and calculated.</p>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    provenance = pd.DataFrame({
+        "Layer":[
+            "Production",
+            "Trade",
+            "Food Balance",
+            "Climate",
+            "Agricultural Prices"
+        ],
+        "Status":[
+            "Loaded",
+            "Loaded",
+            "Almonds slice loaded",
+            "Not supplied",
+            "Not supplied"
+        ],
+        "Treatment":[
+            "Observed source data",
+            "Observed source data",
+            "Observed source slice",
+            "Connector only",
+            "Connector only"
+        ]
+    })
+
+    st.dataframe(
+        provenance,
+        use_container_width=True,
+        hide_index=True
+    )
+
+    st.markdown(
+        """
+        ### Integrity Rules
+
+        ✅ Source values are preserved.
+
+        ✅ Production, yield and area are kept as separate elements.
+
+        ✅ National totals are not artificially split into districts.
+
+        ✅ Forecasts are labelled as analytical baselines.
+
+        ✅ Missing climate data is not fabricated.
+
+        ✅ Missing price data is not fabricated.
+
+        ✅ Geography is mapped only when a reliable code exists.
+        """
+    )
+
+
+# ============================================================
+# FOOTER
+# ============================================================
 
 st.divider()
-st.caption("Global Crop Intelligence • FAOSTAT-based • Analytical outputs are not official FAO forecasts or risk ratings.")
+
+st.caption(
+    "Global Crop Intelligence • FAOSTAT-based analytical dashboard • "
+    "Forecast outputs are analytical estimates and are not official FAO forecasts."
+)
